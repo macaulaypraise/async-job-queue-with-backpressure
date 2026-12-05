@@ -74,7 +74,13 @@ services:
       - .:/app
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.12.1-alpine
+    # AOF with fsync every second: on a crash at most ~1 s of writes is lost
+    # (DESIGN.md 6.3). The design needs Redis >= 8.8 (XNACK); check-infra
+    # asserts it.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis_data:/data
     ports:
       - "6379:6379"
     healthcheck:
@@ -84,15 +90,18 @@ services:
       retries: 5
 
   postgres:
-    image: postgres:15-alpine
+    image: postgres:18.7-alpine
     ports:
       - "5432:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: jobqueue
+    # Postgres 18+ images keep data under /var/lib/postgresql/<major>/docker
+    # and refuse to start with a volume at the old /var/lib/postgresql/data.
+    # New volume, so the v1 Postgres 15 data is left untouched.
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - pg_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -134,5 +143,6 @@ services:
       - load   # only starts with: docker compose --profile load up
 
 volumes:
-  postgres_data:
+  pg_data:
+  redis_data:
   grafana_data:

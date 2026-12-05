@@ -19,7 +19,7 @@ jobs:
 
     services:
       redis:
-        image: redis:7-alpine
+        image: redis:8.12.1-alpine
         ports:
           - 6379:6379
         options: >-
@@ -29,7 +29,7 @@ jobs:
           --health-retries 5
 
       postgres:
-        image: postgres:15-alpine
+        image: postgres:18.7-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
