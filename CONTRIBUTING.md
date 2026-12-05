@@ -4,7 +4,7 @@
 
 ### Prerequisites
 - Docker Desktop (running)
-- Python 3.12+
+- Python 3.14+
 - Poetry
 - pyenv (recommended)
 
