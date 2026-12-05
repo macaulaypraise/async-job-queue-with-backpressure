@@ -1,6 +1,6 @@
 services:
   redis_test:
-    image: redis:7-alpine
+    image: redis:8.12.1-alpine
     ports:
       - "6380:6379"
     healthcheck:
@@ -10,16 +10,17 @@ services:
       retries: 5
 
   postgres_test:
-    image: postgres:15-alpine
+    image: postgres:18.7-alpine
     ports:
       - "5433:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: jobqueue_test
-    # Write to RAM for blazing fast tests and automatic wipe on teardown
+    # Data in RAM: fast tests, wiped on teardown. Postgres 18+ images keep
+    # data under /var/lib/postgresql and reject a mount at .../data.
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
