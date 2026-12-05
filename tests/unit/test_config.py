@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.config import Settings, get_settings
 
@@ -138,3 +138,38 @@ def test_process_refuses_to_start_on_bad_config(entry, tmp_path):
     )
     assert result.returncode != 0
     assert "TENANT_QUANTUM (50) must be >= MAX_COST_UNITS (100)" in result.stderr
+
+
+# ── .env.example ─────────────────────────────────────────────────────────────
+
+
+def _documented_keys() -> set[str]:
+    keys = set()
+    for line in (REPO_ROOT / ".env.example").read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            keys.add(line.split("=", 1)[0].lower())
+    return keys
+
+
+def test_env_example_loads_and_matches_the_defaults(monkeypatch):
+    for key in _documented_keys():  # the env example must win over CI/test env
+        monkeypatch.delenv(key.upper(), raising=False)
+    from_file = Settings(_env_file=REPO_ROOT / ".env.example")
+    assert from_file.model_dump() == make().model_dump()
+
+
+def test_every_setting_is_documented_in_env_example():
+    documented = _documented_keys()
+    missing = []
+    for name, field in Settings.model_fields.items():
+        sub = field.annotation
+        if isinstance(sub, type) and issubclass(sub, BaseModel):
+            missing += [
+                f"{name}__{child}"
+                for child in sub.model_fields
+                if f"{name}__{child}" not in documented
+            ]
+        elif name not in documented:
+            missing.append(name)
+    assert not missing, f"add to .env.example: {[m.upper() for m in missing]}"
