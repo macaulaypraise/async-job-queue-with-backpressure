@@ -31,13 +31,15 @@ Each run writes `meta.txt` (date, git rev, host, versions, knobs), `k6_stdout.tx
 
 ## Results
 
-Fill in from your own runs. Do not copy numbers in from anywhere else.
+Measured on Linux WSL2 (3 vCPUs, 3.8 GiB RAM, Docker 29.8.2, Redis 7.4.6, Postgres 15.14), zero rejected submissions and zero dropped k6 iterations.
 
 | Run | Quiet p50 | Quiet p99 | A p99 | Drain jobs/s |
 | --- | --- | --- | --- | --- |
-| quiet_only | | | — | |
-| noisy | | | | |
-| drain_critical | — | — | — | |
-| drain_normal | — | — | — | |
+| quiet_only | 1.52 s | 8.42 s | — | 0.79 *(arrival-limited)* |
+| noisy | 105.09 s | 223.10 s | 216.81 s | 1.26 |
+| drain_critical | — | — | — | 1.28 |
+| drain_normal | — | — | — | 0.10 |
+
+**Phase 0 gate:** Over a 180 s open-loop run on `critical`, adding noisy client A (120 jobs/min) alongside four quiet clients (12 jobs/min each; 2.83 jobs/s arrival vs. 1.26 jobs/s drain) slowed quiet clients' pooled **p99 wait by 26.5×** (8.42 s → 223.10 s) and **p50 wait by 69.1×** (1.52 s → 105.09 s). Single-class `normal` drain collapses to **0.10 jobs/s** (12.8× slower than `critical`-only) with no competing higher-priority work.
 
 **Limits of this method:** small samples per quiet client (quiet clients are pooled for that reason); one laptop; synthetic 0.1 s jobs; in v1 the wait grows with run length, because the backlog grows without bound when arrivals exceed the drain rate, so the noisy numbers depend on `DURATION`.
