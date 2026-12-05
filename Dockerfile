@@ -23,6 +23,7 @@ RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser
 
 COPY --from=builder /opt/venv /opt/venv
 COPY app ./app
+COPY mock_provider ./mock_provider
 COPY migrations ./migrations
 COPY alembic.ini pyproject.toml ./
 
