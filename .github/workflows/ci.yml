@@ -80,7 +80,7 @@ jobs:
         run: uv run ruff check .
 
       - name: Run type checking
-        run: uv run mypy app/ --ignore-missing-imports --no-strict-optional
+        run: uv run mypy app/ mock_provider/ --ignore-missing-imports --no-strict-optional
 
       - name: Run database migrations
         run: uv run alembic upgrade head

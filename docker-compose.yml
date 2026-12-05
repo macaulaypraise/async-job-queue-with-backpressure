@@ -1,78 +1,75 @@
+# Shared settings for every service built from this repo's image.
+x-app-env: &app-env
+  APP_ENV: development
+  REDIS_URL: redis://redis:6379/0
+  DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/jobqueue
+  HIGH_WATERMARK: "10000"
+  LOW_WATERMARK: "2000"
+  MAX_RETRIES: "5"
+  JOB_TIMEOUT_SECONDS: "30"
+  WEIGHT_CRITICAL: "60"
+  WEIGHT_HIGH: "30"
+  WEIGHT_NORMAL: "10"
+
+x-app-service: &app-service
+  build: .
+  environment: *app-env
+  depends_on:
+    redis:
+      condition: service_healthy
+    postgres:
+      condition: service_healthy
+  restart: unless-stopped
+  volumes:
+    - .:/app
+
 services:
   app:
-    build: .
+    <<: *app-service
     command: >
       sh -c "/opt/venv/bin/alembic upgrade head &&
              /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
-    environment:
-      - APP_ENV=development
-      - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/jobqueue
-      - HIGH_WATERMARK=10000
-      - LOW_WATERMARK=2000
-      - MAX_RETRIES=5
-      - JOB_TIMEOUT_SECONDS=30
-      - WEIGHT_CRITICAL=60
-      - WEIGHT_HIGH=30
-      - WEIGHT_NORMAL=10
-    depends_on:
-      redis:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-    volumes:
-      - .:/app
     ports:
       - "8000:8000"
 
   job_worker:
-    build: .
+    <<: *app-service
     command: /opt/venv/bin/python -m app.workers.job_worker
     environment:
-      - APP_ENV=development
-      - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/jobqueue
-      - WORKER_COUNT=2
-      - MAX_RETRIES=5
-      - JOB_TIMEOUT_SECONDS=30
-      - WEIGHT_CRITICAL=60
-      - WEIGHT_HIGH=30
-      - WEIGHT_NORMAL=10
-      - HIGH_WATERMARK=10000
-      - LOW_WATERMARK=2000
-    depends_on:
-      redis:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-    volumes:
-      - .:/app
+      <<: *app-env
+      WORKER_COUNT: "2"
 
+  # v1 crash recovery. Removed in Stage 8, replaced by leases and the reconciler.
   reaper:
-    build: .
+    <<: *app-service
     command: /opt/venv/bin/python -m app.workers.reaper
-    environment:
-      - APP_ENV=development
-      - REDIS_URL=redis://redis:6379/0
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/jobqueue
-      - HIGH_WATERMARK=10000
-      - LOW_WATERMARK=2000
-      - MAX_RETRIES=5
-      - JOB_TIMEOUT_SECONDS=30
-      - WEIGHT_CRITICAL=60
-      - WEIGHT_HIGH=30
-      - WEIGHT_NORMAL=10
-    depends_on:
-      redis:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
+
+  # ── v2 background workers: Stage 2 stubs, real step() in Stage 8 ──────────
+  relay:
+    <<: *app-service
+    command: /opt/venv/bin/python -m app.workers.relay
+
+  dispatcher:
+    <<: *app-service
+    command: /opt/venv/bin/python -m app.workers.dispatcher
+
+  promoter:
+    <<: *app-service
+    command: /opt/venv/bin/python -m app.workers.promoter
+
+  reconciler:
+    <<: *app-service
+    command: /opt/venv/bin/python -m app.workers.reconciler
+
+  # Rate-limited fake LLM API (Stage 8). Needs neither Redis nor Postgres.
+  mock-provider:
+    build: .
+    command: /opt/venv/bin/uvicorn mock_provider.main:app --host 0.0.0.0 --port 8100
     restart: unless-stopped
     volumes:
       - .:/app
-
+    ports:
+      - "8100:8100"
   redis:
     image: redis:8.12.1-alpine
     # AOF with fsync every second: on a crash at most ~1 s of writes is lost
@@ -127,6 +124,12 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning
     depends_on:
       - prometheus
+
+  # Trace backend (OTLP in on 4317/4318 inside the network; UI on 16686).
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "16686:16686"
 
   locust:
     image: locustio/locust:latest
