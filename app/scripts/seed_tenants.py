@@ -68,10 +68,15 @@ async def seed(session: AsyncSession) -> list[tuple[TenantSpec, str]]:
 
 
 async def _main() -> None:
-    from app.core.database import AsyncSessionFactory, engine
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+    from app.config import get_settings
+
+    # Own engine without SQL echo: the app engine echoes in development, which
+    # would print every INSERT (with its key hash) above the table of keys.
+    engine = create_async_engine(get_settings().database_url, echo=False)
     try:
-        async with AsyncSessionFactory() as session:
+        async with async_sessionmaker(engine)() as session:
             created = await seed(session)
     finally:
         await engine.dispose()
