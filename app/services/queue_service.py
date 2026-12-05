@@ -15,6 +15,11 @@ logger = structlog.get_logger()
 CONSUMER_GROUP = "job-workers"
 QUEUE_DLQ = "queue:dlq"
 DLQ_CONSUMER_GROUP = "dlq-workers"
+
+# Reply shapes with decode_responses=True and protocol=2 (redis_client.py).
+# redis-py 8's hints are the union of the RESP2 and RESP3 shapes.
+StreamEntry = tuple[str, dict[str, str]]
+StreamReadReply = list[tuple[str, list[StreamEntry]]]
 BACKPRESSURE_STATE_KEY = "backpressure:active"
 
 
@@ -112,12 +117,15 @@ async def dequeue(redis: Redis, consumer_name: str) -> QueueMessage | None:
     weights = await get_weights(redis)
     stream = pick_queue(weights)
 
-    results = await redis.xreadgroup(
-        groupname=CONSUMER_GROUP,
-        consumername=consumer_name,
-        streams={stream: ">"},  # ">" means: only undelivered messages
-        count=1,
-        block=2000,  # wait up to 2 seconds if the stream is empty
+    results = cast(
+        StreamReadReply,
+        await redis.xreadgroup(
+            groupname=CONSUMER_GROUP,
+            consumername=consumer_name,
+            streams={stream: ">"},  # ">" means: only undelivered messages
+            count=1,
+            block=2000,  # wait up to 2 seconds if the stream is empty
+        ),
     )
 
     if not results:
@@ -227,7 +235,7 @@ async def enqueue_dlq(
 async def get_dlq_depth(redis: Redis) -> int:
     """Returns the current number of messages in the Dead Letter Queue."""
     try:
-        return cast(int, await redis.xlen(QUEUE_DLQ))
+        return await redis.xlen(QUEUE_DLQ)
     except Exception:
         return 0
 
@@ -241,7 +249,10 @@ async def replay_dlq_message(redis: Redis, message_id: str) -> str | None:
     Returns the new stream message ID, or None if the message wasn't found.
     """
     # Read the specific message from the DLQ stream
-    results = await redis.xrange(QUEUE_DLQ, min=message_id, max=message_id)
+    results = cast(
+        list[StreamEntry],
+        await redis.xrange(QUEUE_DLQ, min=message_id, max=message_id),
+    )
     if not results:
         return None
 

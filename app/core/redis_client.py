@@ -1,6 +1,3 @@
-from collections.abc import Awaitable
-from typing import cast
-
 from redis.asyncio import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 
@@ -23,9 +20,15 @@ async def create_redis_client() -> Redis:
         settings.redis_url,
         encoding="utf-8",
         decode_responses=True,  # returns strings instead of bytes
+        # redis-py 8 speaks RESP3 by default but reshapes most replies back to
+        # RESP2 form, unless protocol=3 is passed (then XREADGROUP returns a
+        # dict), and silently falls back to RESP2 on servers without HELLO.
+        # Pinning RESP2 gives one reply shape everywhere; nothing here needs
+        # RESP3 (no client-side caching, no push messages). docs/spikes.md.
+        protocol=2,
     )
     try:
-        await cast(Awaitable[bool], client.ping())
+        await client.ping()
     except RedisConnectionError as e:
         raise RuntimeError(f"Could not connect to Redis at {settings.redis_url}") from e
 
