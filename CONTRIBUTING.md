@@ -14,10 +14,10 @@ git clone <repo-url>
 cd async-job-queue
 
 # Install dependencies
-poetry install
+uv sync
 
 # Install pre-commit hooks (runs ruff + mypy before every commit)
-poetry run pre-commit install
+uv run pre-commit install
 
 # Start the full stack
 make dev
@@ -36,7 +36,7 @@ make test           # full suite (requires Docker running)
 make ci             # ruff + mypy + full test suite
 
 # Faster iteration — unit tests only (no Docker needed)
-poetry run pytest tests/unit/ -v
+uv run pytest tests/unit/ -v
 
 ```
 
@@ -61,8 +61,8 @@ make load-test      # start Locust UI at http://localhost:8089
 
 ```bash
 # After changing a model in app/models/
-poetry run alembic revision --autogenerate -m "describe your change"
-poetry run alembic upgrade head
+uv run alembic revision --autogenerate -m "describe your change"
+uv run alembic upgrade head
 
 # Inside Docker (if running make dev)
 docker compose exec app alembic upgrade head

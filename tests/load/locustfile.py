@@ -6,7 +6,7 @@ Run with:
     # Navigate to http://localhost:8089
 
 Or headless:
-    poetry run locust -f tests/load/locustfile.py \
+    uv run locust -f tests/load/locustfile.py \
         --headless --users 50 --spawn-rate 5 \
         --run-time 30s --host http://localhost:8000
 

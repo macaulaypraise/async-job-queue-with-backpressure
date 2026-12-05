@@ -17,6 +17,6 @@
 
 ## Checklist
 
-- [ ] Pre-commit hooks pass (`poetry run pre-commit run --all-files`)
+- [ ] Pre-commit hooks pass (`uv run pre-commit run --all-files`)
 - [ ] CHANGELOG.md updated
 - [ ] DESIGN.md updated if architecture changed
