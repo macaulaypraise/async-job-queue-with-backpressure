@@ -15,6 +15,8 @@ from collections.abc import Awaitable, Callable
 
 import structlog
 
+from app.config import get_settings
+
 logger = structlog.get_logger()
 
 # A step returns True when it did work, False when there was nothing to do.
@@ -48,6 +50,8 @@ async def run_loop(
 
 def run(name: str, step: Step, idle_seconds: float = 1.0) -> None:
     """Process entry point: run_loop() with SIGTERM/SIGINT wired to a clean stop."""
+    # Fail fast: a worker must not start on a configuration the API rejects.
+    get_settings()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
