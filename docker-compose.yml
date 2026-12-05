@@ -30,7 +30,7 @@ services:
       sh -c "/opt/venv/bin/alembic upgrade head &&
              /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      - "8000:8000"
+      - "${HOST_API_PORT:-8000}:8000"
 
   job_worker:
     <<: *app-service
@@ -69,7 +69,7 @@ services:
     volumes:
       - .:/app
     ports:
-      - "8100:8100"
+      - "${HOST_MOCK_PROVIDER_PORT:-8100}:8100"
   redis:
     image: redis:8.12.1-alpine
     # AOF with fsync every second: on a crash at most ~1 s of writes is lost
@@ -79,7 +79,7 @@ services:
     volumes:
       - redis_data:/data
     ports:
-      - "6379:6379"
+      - "${HOST_REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -89,7 +89,7 @@ services:
   postgres:
     image: postgres:18.7-alpine
     ports:
-      - "5432:5432"
+      - "${HOST_POSTGRES_PORT:-5432}:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -105,17 +105,20 @@ services:
       timeout: 3s
       retries: 5
 
+  # ── Observability: docker compose --profile obs (make dev includes it) ────
   prometheus:
     image: prom/prometheus:v3.16.0
+    profiles: ["obs"]
     ports:
-      - "9090:9090"
+      - "${HOST_PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml
 
   grafana:
     image: grafana/grafana:13.3.2
+    profiles: ["obs"]
     ports:
-      - "3000:3000"
+      - "${HOST_GRAFANA_PORT:-3000}:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
@@ -128,8 +131,25 @@ services:
   # Trace backend (OTLP in on 4317/4318 inside the network; UI on 16686).
   jaeger:
     image: jaegertracing/jaeger:2.23.0
+    profiles: ["obs"]
     ports:
-      - "16686:16686"
+      - "${HOST_JAEGER_PORT:-16686}:16686"
+
+  # ── Fault injection: docker compose --profile chaos (make chaos-up) ──────
+  # Proxies redis:6379 as toxiproxy:16379 and postgres:5432 as
+  # toxiproxy:15432. Nothing points at them yet; the Evidence-phase chaos
+  # suite switches REDIS_URL / DATABASE_URL to these addresses.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    profiles: ["chaos"]
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./deploy/toxiproxy:/config:ro
+    ports:
+      - "${HOST_TOXIPROXY_PORT:-8474}:8474"
+    depends_on:
+      - redis
+      - postgres
 
   locust:
     image: locustio/locust:latest
