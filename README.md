@@ -65,10 +65,15 @@ on a WSL2 laptop:
 > Note: dev server runs single-process (`uvicorn --reload`). Production
 > deployments use Gunicorn with multiple Uvicorn workers.
 
+> **Superseded.** These numbers were measured against a single-process
+> `uvicorn --reload` dev server using closed-loop Locust, so they describe
+> the test setup more than the system. An open-loop re-measurement is in
+> progress under `bench/results/v1/`.
+
 ## Quick Start
 
 ```bash
-git clone <repo-url> && cd async-job-queue
+git clone https://github.com/macaulaypraise/async-job-queue-with-backpressure.git && cd async-job-queue-with-backpressure
 make dev        # starts app + redis + postgres + prometheus + grafana
 sleep 20        # wait for migrations to run
 ```
@@ -132,7 +137,7 @@ poetry run locust -f tests/load/locustfile.py \
 ## Running Tests
 
 ```bash
-make test           # full suite (39 tests: unit + integration)
+make test           # full suite (47 tests: unit + integration)
 make ci             # ruff + mypy + pytest (same as GitHub Actions)
 poetry run pytest tests/unit/ -v       # unit tests only (no Docker needed)
 poetry run pytest tests/integration/ -v  # integration tests (Docker required)
@@ -157,6 +162,6 @@ See [DESIGN.md](./DESIGN.md) for:
 | Migrations | Alembic |
 | Structured logging | structlog |
 | Metrics | Prometheus + Grafana |
-| Tests | pytest-asyncio, 39 tests |
+| Tests | pytest-asyncio, 47 tests |
 | Load testing | Locust |
 | CI | GitHub Actions |

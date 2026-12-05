@@ -27,4 +27,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - GitHub Actions CI pipeline (ruff + mypy + pytest on every push)
 - Pre-commit hooks (ruff, mypy, trailing whitespace, YAML check)
 - Locust load tests with legitimate, burst, and mixed workload scenarios
-- 39 tests: unit (scheduler, config, worker, reaper) + integration (API, backpressure, DLQ, weights, Redis)
+- 47 tests: unit (scheduler, config, worker, reaper) + integration (API, backpressure, DLQ, weights, Redis)
