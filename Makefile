@@ -1,4 +1,4 @@
-.PHONY: dev chaos-up down logs shell check-infra test ci load-test migrate bench-v1-up bench-v1 bench-v1-classes
+.PHONY: seed dev chaos-up down logs shell check-infra test ci load-test migrate bench-v1-up bench-v1 bench-v1-classes
 
 # Profiles: core services always run; obs = prometheus, grafana, jaeger;
 # chaos = toxiproxy; bench = k6; load = locust.
@@ -16,6 +16,9 @@ logs:
 
 shell:
 	docker compose exec app bash
+
+seed:  ## Create the five demo tenants and print their API keys (once)
+	docker compose exec app /opt/venv/bin/python -m app.scripts.seed_tenants
 
 check-infra:  ## Stage 2 gate: services up, Redis >= 8.8 with AOF, Postgres 18, endpoints answer
 	@scripts/check_infra.sh
