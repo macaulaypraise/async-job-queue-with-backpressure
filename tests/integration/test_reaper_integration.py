@@ -14,7 +14,7 @@ from typing import Any
 
 from sqlalchemy import update
 
-from app.models.job import Job, JobStatus
+from app.models.v1_job import V1Job, V1JobStatus
 from app.services import job_service
 from app.services.queue_service import (
     CONSUMER_GROUP,
@@ -107,10 +107,10 @@ async def test_zombie_detection(redis: Any, db: Any) -> None:
     # (well past the 60s threshold)
     stale_heartbeat = datetime.now(UTC) - timedelta(seconds=120)
     await db.execute(
-        update(Job)
-        .where(Job.id == job.id)
+        update(V1Job)
+        .where(V1Job.id == job.id)
         .values(
-            status=JobStatus.RUNNING,
+            status=V1JobStatus.RUNNING,
             worker_id="zombie-worker",
             heartbeat_at=stale_heartbeat,
         )
@@ -120,7 +120,7 @@ async def test_zombie_detection(redis: Any, db: Any) -> None:
     # Verify the job is RUNNING before the reaper runs
     before = await job_service.get_job(db, job.id)
     assert before is not None
-    assert before.status == JobStatus.RUNNING
+    assert before.status == V1JobStatus.RUNNING
     assert before.heartbeat_at is not None
 
     # Run the reaper
@@ -130,7 +130,7 @@ async def test_zombie_detection(redis: Any, db: Any) -> None:
 
     # Refresh from DB and verify the job is now FAILED
     await db.refresh(before)
-    assert before.status == JobStatus.FAILED
+    assert before.status == V1JobStatus.FAILED
     assert before.error is not None
     assert "heartbeat timeout" in before.error.lower()
 
@@ -148,10 +148,10 @@ async def test_healthy_job_not_reaped(redis: Any, db: Any) -> None:
     # Set to RUNNING with a fresh heartbeat (5 seconds ago — well within threshold)
     fresh_heartbeat = datetime.now(UTC) - timedelta(seconds=5)
     await db.execute(
-        update(Job)
-        .where(Job.id == job.id)
+        update(V1Job)
+        .where(V1Job.id == job.id)
         .values(
-            status=JobStatus.RUNNING,
+            status=V1JobStatus.RUNNING,
             worker_id="healthy-worker",
             heartbeat_at=fresh_heartbeat,
         )
@@ -163,4 +163,4 @@ async def test_healthy_job_not_reaped(redis: Any, db: Any) -> None:
 
     # The healthy job should NOT have been reaped
     await db.refresh(job)
-    assert job.status == JobStatus.RUNNING, "Healthy job should still be RUNNING"
+    assert job.status == V1JobStatus.RUNNING, "Healthy job should still be RUNNING"

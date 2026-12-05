@@ -20,12 +20,12 @@ PSQL=("${COMPOSE[@]}" exec -T postgres psql -U postgres -d jobqueue -v ON_ERROR_
 
 mkdir -p "$OUT"
 
-echo "==> reset: FLUSHDB redis, TRUNCATE jobs"
+echo "==> reset: FLUSHDB redis, TRUNCATE v1_jobs"
 # v1 never trims its streams and its watermark reads XLEN, which counts
 # acknowledged entries. Without a flush, a run that follows 10k lifetime
 # jobs is rejected outright.
 "${COMPOSE[@]}" exec -T redis redis-cli FLUSHDB >/dev/null
-"${PSQL[@]}" -qc "TRUNCATE jobs" >/dev/null
+"${PSQL[@]}" -qc "TRUNCATE v1_jobs" >/dev/null
 # Consumer groups are created lazily by enqueue(); restart the worker so it
 # re-creates them on the empty Redis instead of logging NOGROUP.
 "${COMPOSE[@]}" restart job_worker >/dev/null
@@ -54,7 +54,7 @@ echo "==> load (k6)"
 echo "==> waiting for the backlog to drain (timeout ${DRAIN_TIMEOUT_S}s)"
 deadline=$(( $(date +%s) + DRAIN_TIMEOUT_S ))
 while :; do
-  left=$("${PSQL[@]}" -tAc "SELECT count(*) FROM jobs WHERE status <> 'completed'")
+  left=$("${PSQL[@]}" -tAc "SELECT count(*) FROM v1_jobs WHERE status <> 'completed'")
   [[ "$left" == "0" ]] && break
   if (( $(date +%s) > deadline )); then
     echo "drain timeout with ${left} jobs not completed: run invalid" | tee -a "$OUT/meta.txt"
@@ -71,7 +71,7 @@ echo "==> validity: longest gap between completions (limit ${STALL_MAX_S}s)"
 max_gap=$("${PSQL[@]}" -tAc "
   SELECT coalesce(round(extract(epoch FROM max(gap))::numeric, 1), 0)
   FROM (SELECT updated_at - lag(updated_at) OVER (ORDER BY updated_at) AS gap
-        FROM jobs WHERE status = 'completed') t")
+        FROM v1_jobs WHERE status = 'completed') t")
 echo "max_completion_gap_s: ${max_gap}" | tee -a "$OUT/meta.txt"
 if awk -v g="$max_gap" -v m="$STALL_MAX_S" 'BEGIN { exit !(g > m) }'; then
   echo "verdict: INVALID (stall: ${max_gap}s > ${STALL_MAX_S}s), re-run" | tee -a "$OUT/meta.txt"

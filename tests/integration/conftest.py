@@ -29,6 +29,10 @@ async def engine() -> AsyncGenerator[AsyncEngine]:
     """One engine for the entire test session."""
     eng = create_async_engine(settings.database_url, echo=False)
     async with eng.begin() as conn:
+        # Rebuild from the models every session. create_all alone skips a
+        # table that already exists, so a test DB left over from an older
+        # schema (v1's jobs, say) would be silently reused.
+        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield eng
     await eng.dispose()

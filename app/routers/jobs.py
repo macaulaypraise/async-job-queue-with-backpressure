@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from app.core.exceptions import BackpressureError
 from app.core.metrics import backpressure_rejections_total
 from app.dependencies import DbDep, RedisDep
-from app.models.job import Job
+from app.models.v1_job import V1Job
 from app.schemas.job import JobCreate, JobResponse
 from app.services import job_service, queue_service
 
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 
 @router.post("", status_code=202, response_model=JobResponse)
-async def create_job(body: JobCreate, db: DbDep, redis: RedisDep) -> Job:
+async def create_job(body: JobCreate, db: DbDep, redis: RedisDep) -> V1Job:
     """
     Submit a new job to the queue.
 
@@ -50,7 +50,7 @@ async def create_job(body: JobCreate, db: DbDep, redis: RedisDep) -> Job:
 
 
 @router.get("/{job_id}", response_model=JobResponse)
-async def get_job(job_id: uuid.UUID, db: DbDep) -> Job:
+async def get_job(job_id: uuid.UUID, db: DbDep) -> V1Job:
     """
     Fetch the current status and result of a job.
     Poll this endpoint to check if your job has completed.

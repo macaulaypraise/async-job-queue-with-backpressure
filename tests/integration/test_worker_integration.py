@@ -12,7 +12,7 @@ worker_service.py was at 30% without these tests.
 
 from typing import Any
 
-from app.models.job import JobStatus
+from app.models.v1_job import V1JobStatus
 from app.services import job_service, queue_service
 from app.services.queue_service import (
     _ensure_consumer_group,
@@ -51,7 +51,7 @@ async def test_process_one_success_path(redis: Any, db: Any) -> None:
     assert processed is True, "Worker failed to find the job."
 
     await db.refresh(job)
-    assert job.status == JobStatus.COMPLETED
+    assert job.status == V1JobStatus.COMPLETED
     assert job.result is not None
     assert job.result["sent"] is True
 
@@ -98,7 +98,7 @@ async def test_process_one_unknown_type_routes_to_retry(redis: Any, db: Any) -> 
     assert processed is True, "Worker failed to find the job."
 
     await db.refresh(job)
-    assert job.status == JobStatus.FAILED
+    assert job.status == V1JobStatus.FAILED
     assert job.retry_count == 1
 
     assert job.error is not None
@@ -126,9 +126,9 @@ async def test_process_one_exhausted_retries_routes_to_dlq(redis: Any, db: Any) 
     # Set retry_count to max_retries - 1 so next failure exhausts it
     from sqlalchemy import update
 
-    from app.models.job import Job
+    from app.models.v1_job import V1Job
 
-    await db.execute(update(Job).where(Job.id == job.id).values(retry_count=1))
+    await db.execute(update(V1Job).where(V1Job.id == job.id).values(retry_count=1))
     await db.commit()
 
     dlq_depth_before = await get_dlq_depth(redis)
@@ -145,7 +145,7 @@ async def test_process_one_exhausted_retries_routes_to_dlq(redis: Any, db: Any) 
     assert processed is True, "Worker failed to find the job."
 
     await db.refresh(job)
-    assert job.status == JobStatus.FAILED
+    assert job.status == V1JobStatus.FAILED
 
     dlq_depth_after = await get_dlq_depth(redis)
     assert dlq_depth_after == dlq_depth_before + 1, "Exhausted job must land in DLQ"
@@ -179,5 +179,5 @@ async def test_process_one_job_marked_running_before_dispatch(
     assert processed is True, "Worker failed to find the job."
 
     await db.refresh(job)
-    assert job.status == JobStatus.COMPLETED
+    assert job.status == V1JobStatus.COMPLETED
     assert job.worker_id == "test-worker"

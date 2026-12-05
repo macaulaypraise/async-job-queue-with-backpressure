@@ -1,3 +1,4 @@
+-- Table: v1_jobs (renamed by the v2_schema migration). At the v1.0.0 tag it is jobs.
 -- Job wait per client for a v1 run.
 --
 -- v1 has no started_at column. heartbeat_at stands in for it: mark_running()
@@ -8,7 +9,7 @@
 WITH w AS (
     SELECT payload->>'client'                      AS client,
            extract(epoch FROM heartbeat_at - created_at) AS wait_s
-    FROM jobs
+    FROM v1_jobs
     WHERE status = 'completed'
       AND payload->>'client' IS NOT NULL            -- payload is json, not jsonb
 ),
@@ -33,5 +34,5 @@ SELECT
     count(*)                                                          AS completed,
     round((count(*) / extract(epoch FROM max(updated_at) - min(created_at)))::numeric, 2)
                                                                       AS drain_jobs_per_s
-FROM jobs
+FROM v1_jobs
 WHERE status = 'completed';
