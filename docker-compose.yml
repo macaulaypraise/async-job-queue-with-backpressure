@@ -100,6 +100,7 @@ services:
     # New volume, so the v1 Postgres 15 data is left untouched.
     volumes:
       - pg_data:/var/lib/postgresql
+      - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
