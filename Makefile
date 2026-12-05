@@ -17,12 +17,8 @@ logs:
 shell:
 	docker compose exec app bash
 
-check-infra:
-	@echo "Checking Redis..."
-	@docker compose exec redis redis-cli ping
-	@echo "Checking Postgres..."
-	@docker compose exec postgres psql -U postgres -c "SELECT 1"
-	@echo "All infrastructure healthy."
+check-infra:  ## Stage 2 gate: services up, Redis >= 8.8 with AOF, Postgres 18, endpoints answer
+	@scripts/check_infra.sh
 
 test:
 	uv run pytest tests/ -v
