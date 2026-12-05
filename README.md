@@ -74,7 +74,7 @@ on a WSL2 laptop:
 
 ```bash
 git clone https://github.com/macaulaypraise/async-job-queue-with-backpressure.git && cd async-job-queue-with-backpressure
-make dev        # starts app + redis + postgres + prometheus + grafana
+make dev        # core services (app, workers, redis, postgres) + prometheus, grafana, jaeger
 sleep 20        # wait for migrations to run
 ```
 
@@ -133,6 +133,7 @@ uv run locust -f tests/load/locustfile.py \
 | Swagger UI | http://localhost:8000/docs | Interactive API explorer |
 | Prometheus | http://localhost:9090 | Raw metrics and query interface |
 | Grafana | http://localhost:3000 | Dashboard (admin/admin) |
+| Jaeger | http://localhost:16686 | Traces (v2; spans arrive from Stage 5) |
 
 ## Running Tests
 

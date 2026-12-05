@@ -43,7 +43,7 @@ uv run pytest tests/unit/ -v
 ### Common commands
 
 ```bash
-make dev            # start full stack (app + redis + postgres + prometheus + grafana)
+make dev            # core services + observability (prometheus, grafana, jaeger)
 make down           # stop all containers
 make logs           # tail all container logs
 make ci             # run linting, type checking, and tests
