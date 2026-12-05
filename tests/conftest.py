@@ -42,7 +42,7 @@ settings = get_settings()
 
 
 @pytest.fixture(scope="session")
-async def engine() -> AsyncGenerator[AsyncEngine, None]:
+async def engine() -> AsyncGenerator[AsyncEngine]:
     """One engine for the entire test session."""
     eng = create_async_engine(settings.database_url, echo=False)
     async with eng.begin() as conn:
@@ -52,7 +52,7 @@ async def engine() -> AsyncGenerator[AsyncEngine, None]:
 
 
 @pytest.fixture(scope="session")
-async def redis_client() -> AsyncGenerator[Redis, None]:
+async def redis_client() -> AsyncGenerator[Redis]:
     """One Redis client for the entire test session."""
     client = await create_redis_client()
     yield client
@@ -63,7 +63,7 @@ async def redis_client() -> AsyncGenerator[Redis, None]:
 
 
 @pytest.fixture(autouse=True, scope="function")
-async def reset_database(engine: AsyncEngine) -> AsyncGenerator[None, None]:
+async def reset_database(engine: AsyncEngine) -> AsyncGenerator[None]:
     """Truncate tables before each test."""
     async with engine.begin() as conn:
         tables = ", ".join(Base.metadata.tables.keys())
@@ -74,7 +74,7 @@ async def reset_database(engine: AsyncEngine) -> AsyncGenerator[None, None]:
 
 
 @pytest.fixture(autouse=True, scope="function")
-async def flush_redis(redis_client: Redis) -> AsyncGenerator[None, None]:
+async def flush_redis(redis_client: Redis) -> AsyncGenerator[None]:
     """Flush Redis before each test."""
     await redis_client.flushdb()
     yield
@@ -84,7 +84,7 @@ async def flush_redis(redis_client: Redis) -> AsyncGenerator[None, None]:
 
 
 @pytest.fixture
-async def db(engine: AsyncEngine) -> AsyncGenerator[AsyncSession, None]:
+async def db(engine: AsyncEngine) -> AsyncGenerator[AsyncSession]:
     """Fresh DB session per test."""
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with factory() as session:
@@ -98,13 +98,13 @@ async def redis(redis_client: Redis) -> Redis:
 
 
 @pytest.fixture
-async def client(db: AsyncSession, redis: Redis) -> AsyncGenerator[AsyncClient, None]:
+async def client(db: AsyncSession, redis: Redis) -> AsyncGenerator[AsyncClient]:
     """
     Test HTTP client with DB and Redis injected.
     Overrides FastAPI's dependency system for the duration of each test.
     """
 
-    async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
+    async def override_get_db() -> AsyncGenerator[AsyncSession]:
         yield db
 
     app.dependency_overrides[get_db] = override_get_db

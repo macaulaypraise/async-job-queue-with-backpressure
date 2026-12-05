@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Async job queue with backpressure and priority scheduling"
 authors = [{ name = "macaulaypraise", email = "Macaulaypraise37@gmail.com" }]
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = [
   "uvicorn[standard] (>=0.47.0,<0.48.0)",
   "fastapi (>=0.136.1,<0.137.0)",
@@ -32,7 +32,7 @@ dev = [
 
 [tool.ruff]
 # Target your specific pinned version
-target-version = "py312"
+target-version = "py314"
 line-length = 88
 
 [tool.ruff.lint]
@@ -42,7 +42,7 @@ ignore = []
 exclude = ["migrations/*"]
 
 [tool.mypy]
-python_version = "3.12"
+python_version = "3.14"
 # FastAPI relies heavily on Pydantic and strict type hints.
 # This enforces industry-standard type safety.
 strict = true
