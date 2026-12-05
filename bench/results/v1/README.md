@@ -1,0 +1,43 @@
+# v1 baseline (tag `v1.0.0`)
+
+Open-loop re-measurement of v1. It replaces the README's Locust numbers, which came from a single `uvicorn --reload` process and a closed-loop tool.
+
+## Reproduce
+
+```bash
+make bench-v1            # quiet_only, then noisy
+make bench-v1-classes    # saturated drain rate: critical-only, then normal-only
+```
+
+Each run writes `meta.txt` (date, git rev, host, versions, knobs), `k6_stdout.txt` and `wait_by_client.txt` into its own folder.
+
+## Method
+
+- **Load:** k6 `constant-arrival-rate`, one scenario per client, so the arrival rate stays fixed when the server slows down.
+- **Clients:** v1 has no tenants. A `client` key in the job payload stands in for one. Client A is the noisy one; B–E are quiet.
+- **One class:** every client submits at `critical`. v1 has no tenant dimension, so a mixed-class run would measure the class lottery, not the neighbour.
+- **Wait:** `heartbeat_at - created_at` from Postgres. v1 has no `started_at`; see the comment in `bench/sql/v1_wait_by_client.sql` for why `heartbeat_at` is the start time for these 0.1 s jobs.
+- **Validity:** a run with any rejected submission fails its k6 threshold and is not reported. A run that does not drain within the timeout is not reported.
+- **Reset:** Redis `FLUSHDB` and `TRUNCATE jobs` before every run (see v1 flaw 5).
+- **Stack:** API with 4 uvicorn processes, no reload; one worker container with `WORKER_COUNT=2`.
+
+## v1 flaws this baseline exposes
+
+1. **Workers idle while work is waiting.** Each read picks one stream at random and blocks 2 s on it, even when it is empty and another stream has work. Drain rate depends on which classes happen to hold work.
+2. **Retry backoff runs inside the worker** (up to 60 s), so that worker does nothing else meanwhile.
+3. **A job waiting for retry is marked `FAILED`.**
+4. **The production image runs `--reload`.**
+5. **Backpressure counts every job ever submitted.** The watermark uses XLEN, the streams are never trimmed, and XLEN includes acknowledged entries. After 10,000 lifetime submissions the API returns 503 forever, even with an empty queue, until Redis is flushed. Reproduced by setting `HIGH_WATERMARK=600` with 670 processed jobs and 0 pending: every submit returned 503.
+
+## Results
+
+Fill in from your own runs. Do not copy numbers in from anywhere else.
+
+| Run | Quiet p50 | Quiet p99 | A p99 | Drain jobs/s |
+| --- | --- | --- | --- | --- |
+| quiet_only | | | — | |
+| noisy | | | | |
+| drain_critical | — | — | — | |
+| drain_normal | — | — | — | |
+
+**Limits of this method:** small samples per quiet client (quiet clients are pooled for that reason); one laptop; synthetic 0.1 s jobs; in v1 the wait grows with run length, because the backlog grows without bound when arrivals exceed the drain rate, so the noisy numbers depend on `DURATION`.

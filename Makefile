@@ -1,4 +1,4 @@
-.PHONY: dev down logs shell check-infra test
+.PHONY: dev down logs shell check-infra test ci load-test migrate bench-v1-up bench-v1 bench-v1-classes
 
 dev:
 	docker compose up -d --build
@@ -34,3 +34,17 @@ load-test:  ## Start Locust load test UI (navigate to http://localhost:8089)
 
 migrate:  ## Run database migrations (run after make dev if tables are missing)
 	docker compose exec app alembic upgrade head
+
+# ── Benchmarks (v1 baseline) ────────────────────────────────────────────────
+BENCH_COMPOSE = docker compose -f docker-compose.yml -f docker-compose.bench.yml
+
+bench-v1-up:  ## Start the stack with the bench override (4 API procs, no reload)
+	$(BENCH_COMPOSE) up -d --build
+
+bench-v1: bench-v1-up  ## v1 noisy-neighbour baseline: quiet clients alone, then with client A
+	NOISY_RPM=0   bench/scripts/v1_run.sh quiet_only
+	NOISY_RPM=120 bench/scripts/v1_run.sh noisy
+
+bench-v1-classes: bench-v1-up  ## v1 saturated drain rate, one class at a time (work-conservation check)
+	PRIORITY=critical QUIET_CLIENTS=0 NOISY_RPM=120 DURATION=60s bench/scripts/v1_run.sh drain_critical
+	PRIORITY=normal   QUIET_CLIENTS=0 NOISY_RPM=30  DURATION=60s bench/scripts/v1_run.sh drain_normal

@@ -1,0 +1,12 @@
+scenario:   quiet_only
+date_utc:   2026-12-05T14:35:02Z
+git_rev:    1fcd595  (app code = v1.0.0)
+host:       Linux 6.6.87.2-microsoft-standard-WSL2 x86_64
+cpus:       3
+mem_total:  3.8 GiB
+docker:     29.8.2
+redis:      v=7.4.6
+postgres:   15.14
+env:        PRIORITY=critical DURATION=180s QUIET_CLIENTS=4 QUIET_RPM=12 NOISY_RPM=0
+api:        uvicorn --workers 4, no reload (docker-compose.bench.yml)
+workers:    1 container, WORKER_COUNT=2

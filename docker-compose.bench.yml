@@ -1,0 +1,23 @@
+# Benchmark override. Use with:
+#   docker compose -f docker-compose.yml -f docker-compose.bench.yml up -d --build
+#
+# Differences from the dev stack:
+#   - API runs 4 uvicorn processes with no --reload (the v1 README numbers
+#     came from a single reloading process).
+#   - k6 is available under the "bench" profile.
+
+services:
+  app:
+    command: >
+      sh -c "/opt/venv/bin/alembic upgrade head &&
+             /opt/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4"
+
+  k6:
+    image: grafana/k6:1.4.2
+    profiles: ["bench"]
+    environment:
+      - BASE_URL=http://app:8000
+    volumes:
+      - ./bench:/bench:ro
+    depends_on:
+      - app
