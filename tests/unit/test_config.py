@@ -26,3 +26,13 @@ def test_watermark_relationship():
     settings = get_settings()
 
     assert settings.high_watermark > settings.low_watermark
+
+
+def test_unknown_env_file_keys_are_ignored(tmp_path, monkeypatch):
+    """A .env copied from .env.example carries HOST_*_PORT for compose."""
+    from app.config import Settings
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("HOST_API_PORT=8000\nHOST_GRAFANA_PORT=3000\n")
+    monkeypatch.chdir(tmp_path)
+    Settings()  # must not raise extra_forbidden
