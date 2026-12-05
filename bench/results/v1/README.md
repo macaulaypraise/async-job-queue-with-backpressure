@@ -17,7 +17,7 @@ Each run writes `meta.txt` (date, git rev, host, versions, knobs), `k6_stdout.tx
 - **Clients:** v1 has no tenants. A `client` key in the job payload stands in for one. Client A is the noisy one; B–E are quiet.
 - **One class:** every client submits at `critical`. v1 has no tenant dimension, so a mixed-class run would measure the class lottery, not the neighbour.
 - **Wait:** `heartbeat_at - created_at` from Postgres. v1 has no `started_at`; see the comment in `bench/sql/v1_wait_by_client.sql` for why `heartbeat_at` is the start time for these 0.1 s jobs.
-- **Validity:** a run with any rejected submission fails its k6 threshold and is not reported. A run that does not drain within the timeout is not reported.
+- **Validity:** a run is not reported if any submission was rejected (k6 threshold), if it does not drain within the timeout, or if the longest gap between consecutive completions exceeds `STALL_MAX_S` (30 s; 120 s for `drain_normal`, whose normal gaps are long). The script writes the gap and a verdict to `meta.txt`.
 - **Reset:** Redis `FLUSHDB` and `TRUNCATE jobs` before every run (see v1 flaw 5).
 - **Stack:** API with 4 uvicorn processes, no reload; one worker container with `WORKER_COUNT=2`.
 
@@ -42,4 +42,8 @@ Measured on Linux WSL2 (3 vCPUs, 3.8 GiB RAM, Docker 29.8.2, Redis 7.4.6, Postgr
 
 **Phase 0 gate:** Over a 180 s open-loop run on `critical`, adding noisy client A (120 jobs/min) alongside four quiet clients (12 jobs/min each; 2.83 jobs/s arrival vs. 1.26 jobs/s drain) slowed quiet clients' pooled **p99 wait by 26.5×** (8.42 s → 223.10 s) and **p50 wait by 69.1×** (1.52 s → 105.09 s). Single-class `normal` drain collapses to **0.10 jobs/s** (12.8× slower than `critical`-only) with no competing higher-priority work.
 
-**Limits of this method:** small samples per quiet client (quiet clients are pooled for that reason); one laptop; synthetic 0.1 s jobs; in v1 the wait grows with run length, because the backlog grows without bound when arrivals exceed the drain rate, so the noisy numbers depend on `DURATION`.
+**Discarded run.** The first `noisy` run (started 14:45:08Z) was rejected: the worker logged no completions and no errors from 14:50:24Z to 14:53:08Z (164 s), and its drain rate (0.87 jobs/s) disagreed with `drain_critical` (1.28). Attributed to a host/WSL2 stall. Re-run at 15:19:55Z; the re-run is the one reported (1.26 jobs/s). The stall rule above was added after this run, so the rejection is now automatic.
+
+**Test coverage at `v1.0.0`** (47 tests, Python 3.14): 75% overall, 88% for `app/services/` (233 of 264 statements). This is the v1 figure the Stage 6 coverage gate compares against.
+
+**Limits of this method:** small samples per quiet client (quiet clients are pooled for that reason); one laptop; synthetic 0.1 s jobs; in v1 the wait grows with run length, because the backlog grows without bound when arrivals exceed the drain rate, so the noisy numbers depend on `DURATION`; quiet clients' scenarios start together and fire in step (4 jobs every 5 s), not as independent arrivals, which widens the `quiet_only` p95 relative to p50.

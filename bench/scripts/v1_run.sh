@@ -11,6 +11,9 @@ set -euo pipefail
 
 SCENARIO="${1:?usage: v1_run.sh <scenario-name>}"
 DRAIN_TIMEOUT_S="${DRAIN_TIMEOUT_S:-900}"
+# Longest allowed gap between consecutive completions. A longer gap means
+# the workers stalled (host sleep, WSL2 pause) and the run is invalid.
+STALL_MAX_S="${STALL_MAX_S:-30}"
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.bench.yml)
 OUT="bench/results/v1/${SCENARIO}"
 PSQL=("${COMPOSE[@]}" exec -T postgres psql -U postgres -d jobqueue -v ON_ERROR_STOP=1)
@@ -63,3 +66,15 @@ echo
 
 echo "==> results"
 "${PSQL[@]}" < bench/sql/v1_wait_by_client.sql | tee "$OUT/wait_by_client.txt"
+
+echo "==> validity: longest gap between completions (limit ${STALL_MAX_S}s)"
+max_gap=$("${PSQL[@]}" -tAc "
+  SELECT coalesce(round(extract(epoch FROM max(gap))::numeric, 1), 0)
+  FROM (SELECT updated_at - lag(updated_at) OVER (ORDER BY updated_at) AS gap
+        FROM jobs WHERE status = 'completed') t")
+echo "max_completion_gap_s: ${max_gap}" | tee -a "$OUT/meta.txt"
+if awk -v g="$max_gap" -v m="$STALL_MAX_S" 'BEGIN { exit !(g > m) }'; then
+  echo "verdict: INVALID (stall: ${max_gap}s > ${STALL_MAX_S}s), re-run" | tee -a "$OUT/meta.txt"
+  exit 1
+fi
+echo "verdict: valid" | tee -a "$OUT/meta.txt"

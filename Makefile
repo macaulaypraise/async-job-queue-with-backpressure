@@ -45,6 +45,8 @@ bench-v1: bench-v1-up  ## v1 noisy-neighbour baseline: quiet clients alone, then
 	NOISY_RPM=0   bench/scripts/v1_run.sh quiet_only
 	NOISY_RPM=120 bench/scripts/v1_run.sh noisy
 
+# normal-only completes ~0.1 jobs/s with random 2 s blocks, so 30 s gaps between
+# completions happen there; STALL_MAX_S=120 still catches a real stall.
 bench-v1-classes: bench-v1-up  ## v1 saturated drain rate, one class at a time (work-conservation check)
 	PRIORITY=critical QUIET_CLIENTS=0 NOISY_RPM=120 DURATION=60s bench/scripts/v1_run.sh drain_critical
-	PRIORITY=normal   QUIET_CLIENTS=0 NOISY_RPM=30  DURATION=60s bench/scripts/v1_run.sh drain_normal
+	PRIORITY=normal   QUIET_CLIENTS=0 NOISY_RPM=30  DURATION=60s STALL_MAX_S=120 bench/scripts/v1_run.sh drain_normal
