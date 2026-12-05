@@ -8,6 +8,10 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        # docker compose reads the same .env for HOST_*_PORT and the dev
+        # containers mount it; keys that are not settings must not crash
+        # startup.
+        extra="ignore",
     )
 
     # App
