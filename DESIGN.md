@@ -138,6 +138,18 @@ jobs that have retried many times.
 
 ---
 
+## What v1 Got Wrong (Phase 0 Findings)
+
+Open-loop k6 re-measurement of `v1.0.0` (4 uvicorn workers, `WORKER_COUNT=2`, 3 vCPUs / 3.8 GiB WSL2; full artifacts in `bench/results/v1/`) exposed five structural flaws:
+
+1. **Non-work-conserving scheduler.** Each dequeue picks one priority stream at random by weight and runs a 2 s blocking `XREADGROUP` on it even when that stream is empty and another class has queued work. Saturated single-class drain drops from **1.28 jobs/s** (`critical`-only) to **0.10 jobs/s** (`normal`-only)—a **12.8×** throughput collapse with zero competing higher-priority work.
+2. **No tenant isolation.** All callers share one FIFO stream per priority class. Over a 180 s open-loop run on `critical`, adding one noisy client (120 jobs/min) alongside four quiet clients (12 jobs/min each; 2.83 jobs/s arrival vs. 1.26 jobs/s drain) slowed quiet clients' pooled **p99 wait by 26.5×** (8.42 s → 223.10 s) and **p50 wait by 69.1×** (1.52 s → 105.09 s). Because backlog is unbounded during overload, wait grows linearly with run duration.
+3. **Retry backoff blocks the worker.** Exponential backoff calls `asyncio.sleep(delay)` (up to 60 s) inside the worker loop, taking a worker slot offline instead of deferring re-enqueue.
+4. **Misleading retry state & dev server in production image.** Jobs awaiting retry are marked `FAILED` rather than a retry/scheduled state, and the `Dockerfile` default `CMD` ships `uvicorn --reload`.
+5. **Backpressure counts lifetime submissions, not queued jobs.** Section 2 above specifies a 10,000 / 2,000 depth band, but v1 reads `XLEN` on untrimmed Redis Streams—and `XLEN` includes acknowledged entries. Once 10,000 lifetime jobs have been submitted, the API returns `503` permanently even with zero pending work until Redis is flushed. Reproduced at `HIGH_WATERMARK=600` with 670 completed jobs and 0 pending: every new submission returned `503`.
+
+---
+
 ## Known Limitations
 
 **Single Redis instance.** Redis is the single point of failure for both
