@@ -1,7 +1,5 @@
 """The v2 schema enforces what later stages rely on, at the database level."""
 
-import uuid
-
 import pytest
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -16,36 +14,7 @@ from app.models import (
     SideEffect,
     Tenant,
 )
-
-
-def make_tenant(name: str = "t") -> Tenant:
-    return Tenant(
-        name=f"{name}-{uuid.uuid4().hex[:6]}",
-        api_key_hash=uuid.uuid4().hex + uuid.uuid4().hex,
-        tier="standard",
-        weight=1,
-        rate=50.0,
-        burst=100,
-        backlog_cap=5000,
-        max_inflight=20,
-    )
-
-
-def make_job(tenant: Tenant, **overrides) -> Job:
-    fields = {
-        "tenant_id": tenant.id,
-        "type": "noop",
-        "job_class": JobClass.NORMAL,
-        "payload": {},
-        "max_retries": 5,
-    }
-    fields.update(overrides)
-    return Job(**fields)
-
-
-async def add(db: AsyncSession, *rows) -> None:
-    db.add_all(rows)
-    await db.commit()
+from tests.integration.factories import add, make_job, make_tenant
 
 
 async def test_job_defaults(db: AsyncSession):
