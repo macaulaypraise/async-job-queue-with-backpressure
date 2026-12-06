@@ -107,7 +107,10 @@ class Settings(BaseSettings):
     stuck_after_s: PositiveInt = 900
 
     # ── Tracing ─────────────────────────────────────────────────────────────
-    otel_exporter_otlp_endpoint: str = "http://localhost:4317"
+    # Off by default: Jaeger only runs with the obs profile, and an exporter
+    # with nowhere to send logs a warning on every batch.
+    tracing_enabled: bool = False
+    otel_exporter_otlp_endpoint: str = "http://localhost:4318"  # OTLP over HTTP
 
     @property
     def lease_renew_ms(self) -> int:

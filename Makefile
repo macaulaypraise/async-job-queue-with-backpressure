@@ -3,10 +3,10 @@
 # Profiles: core services always run; obs = prometheus, grafana, jaeger;
 # chaos = toxiproxy; bench = k6; load = locust.
 dev:  ## Core services + observability
-	docker compose --profile obs up -d --build
+	TRACING_ENABLED=true docker compose --profile obs up -d --build
 
 chaos-up:  ## dev plus toxiproxy
-	docker compose --profile obs --profile chaos up -d --build
+	TRACING_ENABLED=true docker compose --profile obs --profile chaos up -d --build
 
 down:  ## Stop everything, every profile included
 	docker compose --profile obs --profile chaos --profile bench --profile load down

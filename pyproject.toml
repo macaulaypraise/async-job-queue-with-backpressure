@@ -15,6 +15,9 @@ dependencies = [
   "redis[hiredis] (>=8.2.0,<9.0.0)",
   "prometheus-client (>=0.25.0,<0.26.0)",
   "structlog (>=25.5.0,<26.0.0)",
+  "opentelemetry-api (>=1.46.1,<1.47.0)",
+  "opentelemetry-sdk (>=1.46.1,<1.47.0)",
+  "opentelemetry-exporter-otlp-proto-http (>=1.46.1,<1.47.0)",
 ]
 
 [dependency-groups]

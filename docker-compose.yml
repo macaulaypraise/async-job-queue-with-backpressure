@@ -10,7 +10,8 @@ x-app-env: &app-env
   WEIGHT_CRITICAL: "60"
   WEIGHT_HIGH: "30"
   WEIGHT_NORMAL: "10"
-  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+  TRACING_ENABLED: ${TRACING_ENABLED:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 
 x-app-service: &app-service
   build: .
@@ -130,7 +131,7 @@ services:
     depends_on:
       - prometheus
 
-  # Trace backend (OTLP in on 4317/4318 inside the network; UI on 16686).
+  # Trace backend (OTLP/HTTP in on 4318 inside the network; UI on 16686).
   jaeger:
     image: jaegertracing/jaeger:2.23.0
     profiles: ["obs"]
