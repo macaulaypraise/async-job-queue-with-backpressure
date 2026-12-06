@@ -45,4 +45,8 @@ def test_every_script_file_is_present():
         "admit",
         "relay_push",
         "promote",
+        "renew",
+        "ack",
+        "retry",
+        "dead",
     }

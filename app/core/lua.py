@@ -11,6 +11,7 @@ dispatch.lua joins in Stage 6.
 """
 
 from dataclasses import dataclass
+from enum import IntEnum
 from pathlib import Path
 from typing import Any
 
@@ -126,6 +127,14 @@ class AdmitResult:
     retry_after_ms: int = 0
 
 
+class Outcome(IntEnum):
+    """Result of a script that moves a delivered entry (ack, retry, dead)."""
+
+    DONE = 1
+    NOT_OWNER = 0  # another consumer owns the entry: do nothing
+    GONE = -1  # entry already acked/deleted or never pending: do nothing
+
+
 class Scripts:
     def __init__(self, redis: Redis, keys: Keys | None = None) -> None:
         self.redis = redis
@@ -181,6 +190,70 @@ class Scripts:
                 "promote", [k.delayed, k.dlq], [now_ms, batch, k.prefix, DLQ_MAXLEN]
             )
         )
+
+    async def renew(self, entry_id: str, consumer: str) -> bool:
+        reply = await self._run(
+            "renew", [self.keys.ready], [WORKER_GROUP, consumer, entry_id]
+        )
+        return bool(reply == 1)
+
+    async def ack(
+        self,
+        entry_id: str,
+        consumer: str,
+        job_id: str,
+        tenant: str,
+        job_class: str,
+        cost_delta: int = 0,
+    ) -> Outcome:
+        k = self.keys
+        reply = await self._run(
+            "ack",
+            [k.ready, k.inflight, k.live, k.deficit(job_class), k.activeset(job_class)],
+            [WORKER_GROUP, consumer, entry_id, job_id, tenant, cost_delta],
+        )
+        return Outcome(int(reply))
+
+    async def retry(
+        self, entry_id: str, consumer: str, member: DelayedMember, due_ms: int
+    ) -> Outcome:
+        k = self.keys
+        reply = await self._run(
+            "retry",
+            [k.ready, k.inflight, k.delayed],
+            [WORKER_GROUP, consumer, entry_id, member.tenant, due_ms, member.encode()],
+        )
+        return Outcome(int(reply))
+
+    async def dead(
+        self,
+        entry_id: str,
+        consumer: str,
+        job_id: str,
+        tenant: str,
+        job_class: str,
+        reason: str,
+        now_ms: int,
+        failures_json: str = "[]",
+    ) -> Outcome:
+        k = self.keys
+        reply = await self._run(
+            "dead",
+            [k.ready, k.inflight, k.live, k.dlq],
+            [
+                WORKER_GROUP,
+                consumer,
+                entry_id,
+                job_id,
+                tenant,
+                job_class,
+                reason,
+                now_ms,
+                DLQ_MAXLEN,
+                failures_json,
+            ],
+        )
+        return Outcome(int(reply))
 
 
 async def ensure_worker_group(redis: Redis, keys: Keys | None = None) -> None:
