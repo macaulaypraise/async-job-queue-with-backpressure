@@ -31,7 +31,7 @@ test:
 
 ci:  ## Run the same checks as GitHub Actions CI (local verification)
 	uv run ruff check .
-	uv run mypy app/ mock_provider/ --ignore-missing-imports --no-strict-optional
+	uv run mypy app/ mock_provider/
 	uv run pytest tests/ -v
 
 
