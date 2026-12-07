@@ -1,8 +1,12 @@
 """Hierarchical deficit round robin (DESIGN.md 6.1).
 
-`DrrModel` is the algorithm over in-memory structures. It is written first,
-as the oracle dispatch.lua will be held to, and is the fast place to test
-fairness.
+Two things live here:
+
+- `refill()`: one call of dispatch.lua, which moves jobs from tenant
+  backlogs into the bounded ready stream. This is what production runs.
+- `DrrModel`: the same algorithm over in-memory structures. It is the oracle
+  the property tests hold dispatch.lua to, and the fast place to test
+  fairness. A change to one must be made to the other.
 
 The algorithm, for one call:
 
@@ -39,6 +43,8 @@ from app.core.lua import BacklogEntry
 
 if TYPE_CHECKING:
     from app.config import Settings
+    from app.core.clock import Clock
+    from app.core.lua import Scripts
 
 CLASSES = ("critical", "high", "normal")
 NEXT_CLASS = {"critical": "high", "high": "normal", "normal": "critical"}
@@ -120,6 +126,13 @@ class ReadyEntry:
     cost: int
     enqueued_ms: int
     deadline_ms: int
+
+
+async def refill(
+    scripts: Scripts, clock: Clock, params: DispatchParams
+) -> DispatchResult:
+    """One dispatch.lua call at the clock's current time."""
+    return await scripts.dispatch(clock.now_ms(), params)
 
 
 # ── Reference model ──────────────────────────────────────────────────────────

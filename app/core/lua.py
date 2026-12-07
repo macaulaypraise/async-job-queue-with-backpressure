@@ -6,18 +6,19 @@ Every move of a job between backlog, ready and delayed is one atomic script
 redis-py (EVALSHA, falling back to EVAL after a Redis restart), and exposed
 as typed coroutines. The Redis key layout is DESIGN.md 4.2, under one prefix
 so v2 keys never collide with v1's `queue:*` keys while both run.
-
-dispatch.lua joins in Stage 6.
 """
 
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from redis.asyncio import Redis
 from redis.commands.core import AsyncScript
 from redis.exceptions import ResponseError
+
+if TYPE_CHECKING:
+    from app.services.fair_scheduler import DispatchParams, DispatchResult
 
 LUA_DIR = Path(__file__).resolve().parent.parent / "lua"
 WORKER_GROUP = "workers"
@@ -48,6 +49,20 @@ class Keys:
 
     def shed(self, job_class: str) -> str:
         return f"{self.prefix}shed:{job_class}"
+
+    def visit(self, job_class: str) -> str:
+        return f"{self.prefix}visit:{job_class}"
+
+    def tenantcfg(self, tenant: str) -> str:
+        return f"{self.prefix}tenantcfg:{tenant}"
+
+    @property
+    def classdeficit(self) -> str:
+        return f"{self.prefix}classdeficit"
+
+    @property
+    def classturn(self) -> str:
+        return f"{self.prefix}classturn"
 
     @property
     def live(self) -> str:
@@ -254,6 +269,38 @@ class Scripts:
             ],
         )
         return Outcome(int(reply))
+
+    async def dispatch(self, now_ms: int, params: DispatchParams) -> DispatchResult:
+        from app.services.fair_scheduler import (
+            CLASSES,
+            Dispatched,
+            DispatchResult,
+            Expired,
+        )
+
+        k = self.keys
+        dispatched, expired, stop = await self._run(
+            "dispatch",
+            [k.ready, k.inflight, k.live, k.classdeficit, k.classturn],
+            [
+                k.prefix,
+                now_ms,
+                params.ready_bound,
+                params.batch,
+                params.tenant_quantum,
+                *(params.class_credit[c] for c in CLASSES),
+                params.default_weight,
+                params.default_max_inflight,
+            ],
+        )
+        return DispatchResult(
+            dispatched=[
+                Dispatched(job, tenant, cls, int(cost), int(sojourn))
+                for job, tenant, cls, cost, sojourn in dispatched
+            ],
+            expired=[Expired(job, tenant, cls) for job, tenant, cls in expired],
+            stop=stop,
+        )
 
 
 async def ensure_worker_group(redis: Redis, keys: Keys | None = None) -> None:

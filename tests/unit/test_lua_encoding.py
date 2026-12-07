@@ -49,4 +49,5 @@ def test_every_script_file_is_present():
         "ack",
         "retry",
         "dead",
+        "dispatch",
     }
