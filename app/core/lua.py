@@ -138,7 +138,7 @@ class DelayedMember:
 @dataclass(frozen=True)
 class AdmitResult:
     allowed: bool
-    reason: str | None = None  # quota | backlog | too_large
+    reason: str | None = None  # quota | backlog | overloaded | too_large
     retry_after_ms: int = 0
 
 
@@ -165,6 +165,7 @@ class Scripts:
     async def admit(
         self,
         tenant: str,
+        job_class: str,
         cost: int,
         now_ms: int,
         rate: float,
@@ -175,7 +176,8 @@ class Scripts:
         reply = await self._run(
             "admit",
             [k.bucket(tenant)]
-            + [k.backlog(c, tenant) for c in ("critical", "high", "normal")],
+            + [k.backlog(c, tenant) for c in ("critical", "high", "normal")]
+            + [k.shed(job_class)],
             [cost, now_ms, rate, burst, backlog_cap],
         )
         if reply[0] == 1:

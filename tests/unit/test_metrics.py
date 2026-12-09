@@ -36,18 +36,27 @@ def test_metric_is_registered(name, spec):
         assert sample_labels <= set(labels)
 
 
-def test_class_series_start_at_zero_for_every_class():
+def test_class_series_exist_before_the_first_event():
+    """Pre-created at import, so dashboards and rate() see every class.
+
+    Checks presence, not zero: tests elsewhere in the same process (the
+    registry is global) may already have counted real events.
+    """
     for cls in metrics.CLASSES:
-        assert REGISTRY.get_sample_value("shed_active", {"class": cls}) == 0
-        assert (
-            REGISTRY.get_sample_value(
-                "admission_rejections_total", {"reason": "overloaded", "class": cls}
-            )
-            == 0
-        )
-        assert (
-            REGISTRY.get_sample_value("job_sojourn_seconds_count", {"class": cls}) == 0
-        )
+        for name, labels in [
+            ("shed_active", {"class": cls}),
+            ("backlog_jobs", {"class": cls}),
+            ("job_sojourn_seconds_count", {"class": cls}),
+            *[
+                ("admission_rejections_total", {"reason": r, "class": cls})
+                for r in metrics.REJECTION_REASONS
+            ],
+            *[
+                ("jobs_finished_total", {"status": st, "class": cls})
+                for st in metrics.FINISHED_STATUSES
+            ],
+        ]:
+            assert REGISTRY.get_sample_value(name, labels) is not None, (name, labels)
 
 
 def test_sojourn_buckets_bound_the_slo_and_class_targets():
