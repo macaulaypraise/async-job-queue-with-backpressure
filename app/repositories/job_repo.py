@@ -29,6 +29,13 @@ async def get(db: AsyncSession, job_id: uuid.UUID) -> Job | None:
     return await db.get(Job, job_id)
 
 
+async def get_by_idempotency_key(
+    db: AsyncSession, tenant_id: uuid.UUID, key: str
+) -> Job | None:
+    stmt = select(Job).where(Job.tenant_id == tenant_id, Job.idempotency_key == key)
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
 async def claim(db: AsyncSession, job_id: uuid.UUID) -> int | None:
     """QUEUED or RUNNING -> RUNNING with attempt + 1. Returns the new attempt.
 
